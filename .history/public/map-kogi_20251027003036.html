@@ -1,0 +1,545 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Kogi State Polling Units Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+  <style>
+    html, body { 
+      height: 100%; 
+      margin: 0; 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    }
+    #map { height: 100%; }
+    
+    .panel { 
+      position: absolute; 
+      top: 10px; 
+      left: 10px; 
+      background: #fff; 
+      padding: 12px 15px; 
+      border-radius: 8px; 
+      box-shadow: 0 2px 10px rgba(0,0,0,.2); 
+      z-index: 1000;
+      max-width: 320px;
+    }
+    
+    .panel h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #333;
+      border-bottom: 2px solid #3388ff;
+      padding-bottom: 6px;
+    }
+    
+    .stats {
+      background: #f5f5f5;
+      padding: 8px;
+      border-radius: 4px;
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 4px 0;
+    }
+    
+    .stats-label {
+      font-weight: 500;
+      color: #666;
+    }
+    
+    .stats-value {
+      font-weight: 600;
+      color: #333;
+    }
+    
+    .filter-group {
+      margin: 10px 0;
+    }
+    
+    .filter-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    
+    .filter-group select,
+    .filter-group input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 13px;
+      box-sizing: border-box;
+    }
+    
+    .btn {
+      display: inline-block;
+      padding: 8px 12px;
+      margin: 4px 4px 4px 0;
+      background: #3388ff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+    
+    .btn:hover {
+      background: #2277ee;
+    }
+    
+    .btn-secondary {
+      background: #6c757d;
+    }
+    
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+    
+    .btn-success {
+      background: #28a745;
+    }
+    
+    .btn-success:hover {
+      background: #218838;
+    }
+    
+    .legend {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: white;
+      padding: 10px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+      font-size: 12px;
+      z-index: 1000;
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 4px 0;
+    }
+    
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 8px;
+      border: 1px solid #666;
+    }
+    
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.8);
+      color: white;
+      padding: 20px 40px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 2000;
+      display: none;
+    }
+    
+    .loading.show {
+      display: block;
+    }
+    
+    .info-box {
+      background: #e7f3ff;
+      padding: 8px;
+      border-left: 3px solid #3388ff;
+      margin: 10px 0;
+      font-size: 11px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div class="loading" id="loading">Loading...</div>
+
+<div class="panel">
+  <h3>🗺️ Kogi State Polling Units</h3>
+  
+  <div class="stats" id="stats">
+    <div class="stats-row">
+      <span class="stats-label">Total PUs:</span>
+      <span class="stats-value" id="totalPUs">-</span>
+    </div>
+    <div class="stats-row">
+      <span class="stats-label">With Coords:</span>
+      <span class="stats-value" id="withCoords">-</span>
+    </div>
+    <div class="stats-row">
+      <span class="stats-label">Displayed:</span>
+      <span class="stats-value" id="displayedPUs">-</span>
+    </div>
+  </div>
+  
+  <div class="filter-group">
+    <label>LGA Filter</label>
+    <select id="lgaFilter">
+      <option value="">All LGAs (21)</option>
+    </select>
+  </div>
+  
+  <div class="filter-group">
+    <label>Ward Filter</label>
+    <select id="wardFilter">
+      <option value="">All Wards</option>
+    </select>
+  </div>
+  
+  <div class="filter-group">
+    <label>Search PU Name/Code</label>
+    <input id="searchInput" type="text" placeholder="Type to search..." />
+  </div>
+  
+  <div style="margin-top: 12px;">
+    <button class="btn" id="btnLoad">Load Kogi PUs</button>
+    <button class="btn btn-secondary" id="btnClear">Clear</button>
+    <button class="btn btn-success" id="btnCluster">Toggle Clusters</button>
+  </div>
+  
+  <div class="info-box">
+    💡 Click markers to see polling unit details. Use filters to narrow down results.
+  </div>
+</div>
+
+<div class="legend">
+  <strong style="display: block; margin-bottom: 6px;">Polling Units</strong>
+  <div class="legend-item">
+    <div class="legend-color" style="background: #ff7800;"></div>
+    <span>With Coordinates</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background: #999;"></div>
+    <span>No Coordinates</span>
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+<script>
+  // Initialize map centered on Kogi State
+  const map = L.map('map').setView([7.7337, 6.7381], 9);
+  
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+
+  // Global variables
+  let allPollingUnits = [];
+  let markerGroup = null;
+  let markerClusterGroup = null;
+  let useCluster = true;
+  let uniqueLGAs = new Set();
+  let uniqueWards = new Set();
+
+  // UI elements
+  const loading = document.getElementById('loading');
+  const totalPUsEl = document.getElementById('totalPUs');
+  const withCoordsEl = document.getElementById('withCoords');
+  const displayedPUsEl = document.getElementById('displayedPUs');
+  const lgaFilterEl = document.getElementById('lgaFilter');
+  const wardFilterEl = document.getElementById('wardFilter');
+  const searchInputEl = document.getElementById('searchInput');
+
+  // Show/hide loading
+  function showLoading(show = true) {
+    loading.classList.toggle('show', show);
+  }
+
+  // Load Kogi polling units
+  async function loadKogiPollingUnits() {
+    showLoading(true);
+    
+    try {
+      // Fetch polling units for Kogi state (code: KOGI)
+      const response = await fetch('/maps/geojson/pus?state_code=KOGI&limit=5000');
+      const geojson = await response.json();
+      
+      allPollingUnits = geojson.features;
+      
+      // Extract unique LGAs and Wards
+      uniqueLGAs.clear();
+      uniqueWards.clear();
+      
+      allPollingUnits.forEach(feature => {
+        if (feature.properties.lga_code) {
+          uniqueLGAs.add(feature.properties.lga_code);
+        }
+        if (feature.properties.ward_code) {
+          uniqueWards.add(feature.properties.ward_code);
+        }
+      });
+      
+      // Update stats
+      const withCoords = allPollingUnits.length;
+      totalPUsEl.textContent = withCoords; // We only get ones with coords
+      withCoordsEl.textContent = withCoords;
+      
+      // Populate LGA filter
+      populateLGAFilter();
+      
+      // Display markers
+      displayMarkers();
+      
+      showLoading(false);
+    } catch (error) {
+      console.error('Error loading polling units:', error);
+      alert('Failed to load polling units. Make sure data is imported.');
+      showLoading(false);
+    }
+  }
+
+  // Populate LGA dropdown
+  function populateLGAFilter() {
+    lgaFilterEl.innerHTML = '<option value="">All LGAs (' + uniqueLGAs.size + ')</option>';
+    
+    Array.from(uniqueLGAs).sort().forEach(lga => {
+      const option = document.createElement('option');
+      option.value = lga;
+      // Extract readable name from code (e.g., KOGI_LOKOJA -> Lokoja)
+      const name = lga.replace('KOGI_', '').replace(/_/g, ' ');
+      option.textContent = name.charAt(0) + name.slice(1).toLowerCase();
+      lgaFilterEl.appendChild(option);
+    });
+  }
+
+  // Populate Ward dropdown based on LGA
+  function populateWardFilter(selectedLGA = '') {
+    wardFilterEl.innerHTML = '<option value="">All Wards</option>';
+    
+    const wards = new Set();
+    allPollingUnits.forEach(feature => {
+      if (!selectedLGA || feature.properties.lga_code === selectedLGA) {
+        if (feature.properties.ward_code) {
+          wards.add(feature.properties.ward_code);
+        }
+      }
+    });
+    
+    Array.from(wards).sort().forEach(ward => {
+      const option = document.createElement('option');
+      option.value = ward;
+      // Extract readable name
+      const parts = ward.split('_');
+      const name = parts[parts.length - 1];
+      option.textContent = name.charAt(0) + name.slice(1).toLowerCase();
+      wardFilterEl.appendChild(option);
+    });
+  }
+
+  // Filter polling units based on current selections
+  function getFilteredPollingUnits() {
+    const selectedLGA = lgaFilterEl.value;
+    const selectedWard = wardFilterEl.value;
+    const searchTerm = searchInputEl.value.toLowerCase().trim();
+    
+    return allPollingUnits.filter(feature => {
+      const props = feature.properties;
+      
+      // LGA filter
+      if (selectedLGA && props.lga_code !== selectedLGA) {
+        return false;
+      }
+      
+      // Ward filter
+      if (selectedWard && props.ward_code !== selectedWard) {
+        return false;
+      }
+      
+      // Search filter
+      if (searchTerm) {
+        const name = (props.name || '').toLowerCase();
+        const code = (props.code || '').toLowerCase();
+        if (!name.includes(searchTerm) && !code.includes(searchTerm)) {
+          return false;
+        }
+      }
+      
+      return true;
+    });
+  }
+
+  // Display markers on map
+  function displayMarkers() {
+    // Clear existing markers
+    clearMarkers();
+    
+    const filteredPUs = getFilteredPollingUnits();
+    displayedPUsEl.textContent = filteredPUs.length;
+    
+    if (filteredPUs.length === 0) {
+      alert('No polling units match your filters.');
+      return;
+    }
+    
+    // Create marker group
+    if (useCluster) {
+      markerClusterGroup = L.markerClusterGroup({
+        maxClusterRadius: 50,
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: true,
+        zoomToBoundsOnClick: true
+      });
+    } else {
+      markerGroup = L.layerGroup();
+    }
+    
+    // Add markers
+    filteredPUs.forEach(feature => {
+      const coords = feature.geometry.coordinates;
+      const lon = coords[0];
+      const lat = coords[1];
+      const props = feature.properties;
+      
+      // Create marker
+      const marker = L.circleMarker([lat, lon], {
+        radius: 6,
+        fillColor: '#ff7800',
+        color: '#fff',
+        weight: 1,
+        opacity: 1,
+        fillOpacity: 0.8
+      });
+      
+      // Create popup
+      const lgaName = (props.lga_code || '').replace('KOGI_', '').replace(/_/g, ' ');
+      const wardName = (props.ward_code || '').split('_').pop();
+      
+      const popupContent = `
+        <div style="min-width: 200px;">
+          <h4 style="margin: 0 0 8px 0; color: #333;">${props.name || 'Unknown'}</h4>
+          <table style="width: 100%; font-size: 12px;">
+            <tr>
+              <td style="padding: 2px; color: #666;"><strong>Code:</strong></td>
+              <td style="padding: 2px;">${props.code || '-'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 2px; color: #666;"><strong>Ward:</strong></td>
+              <td style="padding: 2px;">${wardName || '-'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 2px; color: #666;"><strong>LGA:</strong></td>
+              <td style="padding: 2px;">${lgaName || '-'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 2px; color: #666;"><strong>Coords:</strong></td>
+              <td style="padding: 2px;">${lat.toFixed(6)}°N, ${lon.toFixed(6)}°E</td>
+            </tr>
+          </table>
+        </div>
+      `;
+      
+      marker.bindPopup(popupContent);
+      
+      // Add to group
+      if (useCluster) {
+        markerClusterGroup.addLayer(marker);
+      } else {
+        markerGroup.addLayer(marker);
+      }
+    });
+    
+    // Add group to map
+    if (useCluster) {
+      map.addLayer(markerClusterGroup);
+    } else {
+      map.addLayer(markerGroup);
+    }
+    
+    // Fit bounds
+    if (filteredPUs.length > 0) {
+      const bounds = L.latLngBounds(
+        filteredPUs.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]])
+      );
+      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+    }
+  }
+
+  // Clear markers
+  function clearMarkers() {
+    if (markerClusterGroup) {
+      map.removeLayer(markerClusterGroup);
+      markerClusterGroup = null;
+    }
+    if (markerGroup) {
+      map.removeLayer(markerGroup);
+      markerGroup = null;
+    }
+  }
+
+  // Toggle clustering
+  function toggleClustering() {
+    useCluster = !useCluster;
+    if (allPollingUnits.length > 0) {
+      displayMarkers();
+    }
+  }
+
+  // Event listeners
+  document.getElementById('btnLoad').onclick = loadKogiPollingUnits;
+  document.getElementById('btnClear').onclick = () => {
+    clearMarkers();
+    allPollingUnits = [];
+    totalPUsEl.textContent = '-';
+    withCoordsEl.textContent = '-';
+    displayedPUsEl.textContent = '-';
+    lgaFilterEl.innerHTML = '<option value="">All LGAs (21)</option>';
+    wardFilterEl.innerHTML = '<option value="">All Wards</option>';
+    searchInputEl.value = '';
+  };
+  document.getElementById('btnCluster').onclick = toggleClustering;
+  
+  lgaFilterEl.onchange = () => {
+    populateWardFilter(lgaFilterEl.value);
+    if (allPollingUnits.length > 0) {
+      displayMarkers();
+    }
+  };
+  
+  wardFilterEl.onchange = () => {
+    if (allPollingUnits.length > 0) {
+      displayMarkers();
+    }
+  };
+  
+  // Search with debounce
+  let searchTimeout;
+  searchInputEl.oninput = () => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      if (allPollingUnits.length > 0) {
+        displayMarkers();
+      }
+    }, 300);
+  };
+
+  // Auto-load on page load
+  window.onload = () => {
+    loadKogiPollingUnits();
+  };
+</script>
+</body>
+</html>

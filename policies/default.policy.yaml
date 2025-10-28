@@ -1,0 +1,10 @@
+incident:
+  critical_keywords: ["violence", "gunshot", "arson", "kidnap"]
+  high_keywords: ["ballot snatch", "threat", "intimidation"]
+escalation:
+  critical:
+    notify: ["national_desk", "security_desk"]
+  high:
+    notify: ["state_desk"]
+result_rules:
+  max_turnout_ratio: 0.95

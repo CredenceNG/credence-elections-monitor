@@ -1,0 +1,265 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Elex Monitor Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    .panel { position:absolute; top:10px; left:10px; background:#fff; padding:8px 10px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.15); z-index:1000; }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <div style="margin-top:6px;">
+    <input id="puInput" placeholder="PU code (e.g., NG-KADUNA-...)" style="width:220px"/>
+    <button id="btnShowGeofence">Show PU Geofence</button>
+  </div>
+  <div style="margin-top:6px;">
+    <input id="jwtInput" placeholder="Paste Observer JWT (optional)" style="width:220px"/>
+    <button id="btnMyGeofence">My Geofence</button>
+  </div>
+
+  <button id="btnInc">Incidents</button> 
+  <button id="btnPU">Polling Units</button>
+  <button id="btnCheckins">Check-ins</button>
+  <button id="btnResults">Results</button>
+  <button id="btnHeat">Heat</button>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Leaflet Heat Plugin -->
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+<!-- Main Application Script -->
+<script>
+
+  let geofenceLayer = null;
+
+  async function drawGeofenceForPU(puCode) {
+    const res = await fetch('/maps/geofence?pu_code=' + encodeURIComponent(puCode));
+    const data = await res.json();
+    if (!data.ok) { alert('PU not found or no geometry'); return; }
+    const { center, radius_m, pu } = data;
+    if (geofenceLayer) { map.removeLayer(geofenceLayer); geofenceLayer = null; }
+    geofenceLayer = L.layerGroup();
+    const circle = L.circle([center.lat, center.lon], { radius: radius_m });
+    const marker = L.marker([center.lat, center.lon]).bindPopup(`<b>${pu.name}</b><br/>${pu.code}<br/>Geofence: ${radius_m} m`);
+    geofenceLayer.addLayer(circle); geofenceLayer.addLayer(marker);
+    geofenceLayer.addTo(map);
+    map.fitBounds(circle.getBounds(), { maxZoom: 17 });
+  }
+
+  async function drawMyGeofenceWithJWT(jwt) {
+    try {
+      const prof = await fetch('/observer/profile', { headers: { Authorization: 'Bearer ' + jwt } });
+      if (!prof.ok) { alert('Invalid JWT or profile not available'); return; }
+      const p = await prof.json();
+      const assign = p.current_assignment;
+      if (!assign || !assign.pu_code) { alert('No active assignment'); return; }
+      await drawGeofenceForPU(assign.pu_code);
+    } catch (e) {
+      alert('Failed to load profile/geofence');
+    }
+  }
+
+  document.getElementById('btnShowGeofence').onclick = () => {
+    const pu = (document.getElementById('puInput').value || '').trim();
+    if (!pu) return alert('Enter a PU code');
+    drawGeofenceForPU(pu);
+  };
+
+  document.getElementById('btnMyGeofence').onclick = () => {
+    const jwt = (document.getElementById('jwtInput').value || '').trim();
+    if (!jwt) return alert('Paste your Observer JWT first');
+    localStorage.setItem('observer_jwt', jwt);
+    drawMyGeofenceWithJWT(jwt);
+  };
+
+  // Preload JWT from storage for convenience
+  const savedJWT = localStorage.getItem('observer_jwt');
+  if (savedJWT) document.getElementById('jwtInput').value = savedJWT;
+
+</script>
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js">
+
+  let geofenceLayer = null;
+
+  async function drawGeofenceForPU(puCode) {
+    const res = await fetch('/maps/geofence?pu_code=' + encodeURIComponent(puCode));
+    const data = await res.json();
+    if (!data.ok) { alert('PU not found or no geometry'); return; }
+    const { center, radius_m, pu } = data;
+    if (geofenceLayer) { map.removeLayer(geofenceLayer); geofenceLayer = null; }
+    geofenceLayer = L.layerGroup();
+    const circle = L.circle([center.lat, center.lon], { radius: radius_m });
+    const marker = L.marker([center.lat, center.lon]).bindPopup(`<b>${pu.name}</b><br/>${pu.code}<br/>Geofence: ${radius_m} m`);
+    geofenceLayer.addLayer(circle); geofenceLayer.addLayer(marker);
+    geofenceLayer.addTo(map);
+    map.fitBounds(circle.getBounds(), { maxZoom: 17 });
+  }
+
+  async function drawMyGeofenceWithJWT(jwt) {
+    try {
+      const prof = await fetch('/observer/profile', { headers: { Authorization: 'Bearer ' + jwt } });
+      if (!prof.ok) { alert('Invalid JWT or profile not available'); return; }
+      const p = await prof.json();
+      const assign = p.current_assignment;
+      if (!assign || !assign.pu_code) { alert('No active assignment'); return; }
+      await drawGeofenceForPU(assign.pu_code);
+    } catch (e) {
+      alert('Failed to load profile/geofence');
+    }
+  }
+
+  document.getElementById('btnShowGeofence').onclick = () => {
+    const pu = (document.getElementById('puInput').value || '').trim();
+    if (!pu) return alert('Enter a PU code');
+    drawGeofenceForPU(pu);
+  };
+
+  document.getElementById('btnMyGeofence').onclick = () => {
+    const jwt = (document.getElementById('jwtInput').value || '').trim();
+    if (!jwt) return alert('Paste your Observer JWT first');
+    localStorage.setItem('observer_jwt', jwt);
+    drawMyGeofenceWithJWT(jwt);
+  };
+
+  // Preload JWT from storage for convenience
+  const savedJWT = localStorage.getItem('observer_jwt');
+  if (savedJWT) document.getElementById('jwtInput').value = savedJWT;
+
+</script>
+<script>
+  const map = L.map('map').setView([9.0820, 8.6753], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  let geoLayer = null; let heatLayer = null;
+
+  async function loadIncidents() {
+    const since = new Date(Date.now() - 24*3600*1000).toISOString();
+    const res = await fetch('/maps/geojson/incidents?since=' + encodeURIComponent(since));
+    const gj = await res.json();
+    if (geoLayer) map.removeLayer(geoLayer);
+    if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+    geoLayer = L.geoJSON(gj, {
+      onEachFeature: (f, l) => l.bindPopup(`<b>${f.properties.category||'Incident'}</b><br/>Severity: ${f.properties.severity||'-'}<br/>PU: ${f.properties.pu_code||'-'}<br/>${f.properties.ts||''}`)
+    }).addTo(map);
+    if (gj.features.length) map.fitBounds(geoLayer.getBounds(), { maxZoom: 14 });
+  }
+
+  async function loadPUs() {
+    const res = await fetch('/maps/geojson/pus?limit=2000');
+    const gj = await res.json();
+    if (geoLayer) map.removeLayer(geoLayer);
+    if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+    geoLayer = L.geoJSON(gj, { pointToLayer: (f, latlng) => L.circleMarker(latlng, { radius: 3 }) }).addTo(map);
+    if (gj.features.length) map.fitBounds(geoLayer.getBounds(), { maxZoom: 12 });
+  }
+
+  async function loadHeat() {
+    const since = new Date(Date.now() - 24*3600*1000).toISOString();
+    const res = await fetch('/maps/heat/incidents?since=' + encodeURIComponent(since));
+    const data = await res.json();
+    const points = data.points.map(p => [p.lat, p.lon, p.intensity]);
+    if (geoLayer) { map.removeLayer(geoLayer); geoLayer = null; }
+    if (heatLayer) map.removeLayer(heatLayer);
+    heatLayer = L.heatLayer(points, { radius: 20, blur: 15 }).addTo(map);
+  }
+
+  document.getElementById('btnInc').onclick = loadIncidents;
+  document.getElementById('btnPU').onclick = loadPUs;
+  document.getElementById('btnCheckins').onclick = loadCheckins;
+  document.getElementById('btnResults').onclick = loadResults;
+  document.getElementById('btnHeat').onclick = loadHeat;
+
+  loadIncidents();
+
+
+  async function loadCheckins() {
+    const since = new Date(Date.now() - 24*3600*1000).toISOString();
+    const res = await fetch('/maps/geojson/checkins?since=' + encodeURIComponent(since));
+    const gj = await res.json();
+    if (geoLayer) map.removeLayer(geoLayer);
+    if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+    geoLayer = L.geoJSON(gj, {
+      onEachFeature: (f, l) => l.bindPopup(`<b>Check-in</b><br/>PU: ${f.properties.pu_code}<br/>Observer: ${f.properties.user_id}<br/>${new Date(f.properties.ts).toLocaleString()}<br/>${f.properties.notes||''}`),
+      pointToLayer: (f, latlng) => L.circleMarker(latlng, { radius: 4 })
+    }).addTo(map);
+    if (gj.features.length) map.fitBounds(geoLayer.getBounds(), { maxZoom: 14 });
+  }
+
+  async function loadResults() {
+    const since = new Date(Date.now() - 24*3600*1000).toISOString();
+    const res = await fetch('/maps/geojson/results?since=' + encodeURIComponent(since));
+    const gj = await res.json();
+    if (geoLayer) map.removeLayer(geoLayer);
+    if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+    geoLayer = L.geoJSON(gj, {
+      onEachFeature: (f, l) => {
+        const t = f.properties.tallies || {};
+        const tallies = Object.entries(t).map(([k,v]) => `${k}: ${v}`).join('<br/>');
+        l.bindPopup(`<b>Result</b><br/>PU: ${f.properties.pu_code} - ${f.properties.pu_name||''}<br/>Status: ${f.properties.status}<br/>${new Date(f.properties.ts).toLocaleString()}<hr/>${tallies}`);
+      },
+      pointToLayer: (f, latlng) => L.circleMarker(latlng, { radius: 5 })
+    }).addTo(map);
+    if (gj.features.length) map.fitBounds(geoLayer.getBounds(), { maxZoom: 14 });
+  }
+
+
+
+  let geofenceLayer = null;
+
+  async function drawGeofenceForPU(puCode) {
+    const res = await fetch('/maps/geofence?pu_code=' + encodeURIComponent(puCode));
+    const data = await res.json();
+    if (!data.ok) { alert('PU not found or no geometry'); return; }
+    const { center, radius_m, pu } = data;
+    if (geofenceLayer) { map.removeLayer(geofenceLayer); geofenceLayer = null; }
+    geofenceLayer = L.layerGroup();
+    const circle = L.circle([center.lat, center.lon], { radius: radius_m });
+    const marker = L.marker([center.lat, center.lon]).bindPopup(`<b>${pu.name}</b><br/>${pu.code}<br/>Geofence: ${radius_m} m`);
+    geofenceLayer.addLayer(circle); geofenceLayer.addLayer(marker);
+    geofenceLayer.addTo(map);
+    map.fitBounds(circle.getBounds(), { maxZoom: 17 });
+  }
+
+  async function drawMyGeofenceWithJWT(jwt) {
+    try {
+      const prof = await fetch('/observer/profile', { headers: { Authorization: 'Bearer ' + jwt } });
+      if (!prof.ok) { alert('Invalid JWT or profile not available'); return; }
+      const p = await prof.json();
+      const assign = p.current_assignment;
+      if (!assign || !assign.pu_code) { alert('No active assignment'); return; }
+      await drawGeofenceForPU(assign.pu_code);
+    } catch (e) {
+      alert('Failed to load profile/geofence');
+    }
+  }
+
+  document.getElementById('btnShowGeofence').onclick = () => {
+    const pu = (document.getElementById('puInput').value || '').trim();
+    if (!pu) return alert('Enter a PU code');
+    drawGeofenceForPU(pu);
+  };
+
+  document.getElementById('btnMyGeofence').onclick = () => {
+    const jwt = (document.getElementById('jwtInput').value || '').trim();
+    if (!jwt) return alert('Paste your Observer JWT first');
+    localStorage.setItem('observer_jwt', jwt);
+    drawMyGeofenceWithJWT(jwt);
+  };
+
+  // Preload JWT from storage for convenience
+  const savedJWT = localStorage.getItem('observer_jwt');
+  if (savedJWT) document.getElementById('jwtInput').value = savedJWT;
+
+</script>
+</body>
+</html>

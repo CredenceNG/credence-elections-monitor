@@ -1,0 +1,59 @@
+ 
+
+Polling Unit Locator
+
+Find the locations of the various Polling Units
+
+State*
+SELECT STATE
+01 - ABIA
+02 - ADAMAWA
+03 - AKWA IBOM
+04 - ANAMBRA
+05 - BAUCHI
+06 - BAYELSA
+07 - BENUE
+08 - BORNO
+09 - CROSS RIVER
+10 - DELTA
+11 - EBONYI
+12 - EDO
+13 - EKITI
+14 - ENUGU
+37 - FCT
+15 - GOMBE
+16 - IMO
+17 - JIGAWA
+18 - KADUNA
+19 - KANO
+20 - KATSINA
+21 - KEBBI
+22 - KOGI
+23 - KWARA
+24 - LAGOS
+25 - NASARAWA
+26 - NIGER
+27 - OGUN
+28 - ONDO
+29 - OSUN
+30 - OYO
+31 - PLATEAU
+32 - RIVERS
+33 - SOKOTO
+34 - TARABA
+35 - YOBE
+36 - ZAMFARA
+Local Government*
+Registration Area*
+Polling Unit*
+
+
+ 
+Note:
+Please note that the directions provided here are approximate. You are advised to visit the location prior to Election Day to confirm.
+
+ 
+
+INEC Portal
+Terms & Conditions | Privacy Policy
+

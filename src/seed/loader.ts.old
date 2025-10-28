@@ -1,0 +1,95 @@
+import 'reflect-metadata';
+import * as fs from 'fs';
+import * as path from 'path';
+import { DataSource } from 'typeorm';
+import AppDataSource, { dataSourceOptions } from '../data-source';
+import { State } from '../entities/state.entity';
+import { Lga } from '../entities/lga.entity';
+import { Ward } from '../entities/ward.entity';
+import { PollingUnit } from '../entities/polling-unit.entity';
+
+type AnyJson = any;
+
+function slugify(input: string): string {
+  return input.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+function codeLike(prefix: string, name: string): string {
+  return `${prefix}-${slugify(name)}`.toUpperCase();
+}
+
+async function main() {
+  const argFileIdx = process.argv.findIndex(a => a === '--file');
+  const fileArg = argFileIdx > -1 ? process.argv[argFileIdx + 1] : undefined;
+  if (!fileArg) {
+    console.error('Usage: ts-node src/seed/loader.ts --file <path-to-json>');
+    process.exit(1);
+  }
+  const jsonPath = path.resolve(process.cwd(), fileArg);
+  const raw = fs.readFileSync(jsonPath, 'utf-8');
+  const data: AnyJson = JSON.parse(raw);
+
+  const ds: DataSource = new DataSource({ ...dataSourceOptions, synchronize: false });
+  await ds.initialize();
+  const statesRepo = ds.getRepository(State);
+  const lgaRepo = ds.getRepository(Lga);
+  const wardRepo = ds.getRepository(Ward);
+  const puRepo = ds.getRepository(PollingUnit);
+
+  let stateCount = 0, lgaCount = 0, wardCount = 0, puCount = 0;
+
+  // Supports two shapes: array of states with nested LGAs/Wards/PUs,
+  // or an object {states:[...]}.
+  const states = Array.isArray(data) ? data : (Array.isArray(data.states) ? data.states : []);
+
+  for (const s of states) {
+    const stateName = s.name || s.state || s.State || 'UNKNOWN';
+    const stateCode = s.code || s.state_code || codeLike('NG', stateName);
+    await statesRepo.save({ code: stateCode, name: stateName });
+    stateCount++;
+
+    const lgas = s.lgas || s.LGAs || s.local_governments || [];
+    for (const l of lgas) {
+      const lgaName = l.name || l.lga || l.LGA || 'UNKNOWN';
+      const lgaCode = l.code || l.lga_code || codeLike(stateCode, lgaName);
+      await lgaRepo.save({ code: lgaCode, name: lgaName, stateCode });
+      lgaCount++;
+
+      const wards = l.wards || l.Wards || [];
+      for (const w of wards) {
+        const wardName = w.name || w.ward || 'UNKNOWN';
+        const wardCode = w.code || w.ward_code || codeLike(lgaCode, wardName);
+        await wardRepo.save({ code: wardCode, name: wardName, lgaCode });
+        wardCount++;
+
+        const pus = w.polling_units || w.pollingUnits || w.pus || [];
+        for (const p of pus) {
+          const puName = p.name || p.polling_unit || p.pu || 'UNKNOWN';
+          const puCode = p.code || p.pu_code || codeLike(wardCode, puName);
+          const lat = p.latitude ?? p.lat ?? null;
+          const lon = p.longitude ?? p.lon ?? null;
+
+          const pu = puRepo.create({
+            code: puCode,
+            name: puName,
+            wardCode,
+            lgaCode,
+            stateCode,
+            geom: (lat != null && lon != null) ? `SRID=4326;POINT(${lon} ${lat})` : null,
+            geofenceM: 75
+          });
+          await puRepo.save(pu);
+          puCount++;
+        }
+      }
+    }
+  }
+
+  console.log(JSON.stringify({ stateCount, lgaCount, wardCount, puCount }, null, 2));
+  await ds.destroy();
+}
+
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

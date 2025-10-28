@@ -1,0 +1,23 @@
+{
+  "scraped_at": "2025-10-28T03:31:52.949Z",
+  "total_count": 1,
+  "success_count": 0,
+  "failed_count": 1,
+  "with_coordinates": 0,
+  "results": [
+    {
+      "code": "NG-BAUCHI-GAMAWA-GAMAWA-20060",
+      "name": "",
+      "state": "",
+      "lga": "",
+      "ward": "",
+      "registrationArea": "",
+      "scraped_at": "2025-10-28T03:31:52.863Z",
+      "success": false,
+      "error": "State select not found"
+    }
+  ],
+  "failed_codes": [
+    "NG-BAUCHI-GAMAWA-GAMAWA-20060"
+  ]
+}

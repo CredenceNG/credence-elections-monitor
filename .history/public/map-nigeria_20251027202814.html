@@ -1,0 +1,917 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Nigeria Polling Units - Interactive Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+  <style>
+    html, body, #map { 
+      height: 100%; 
+      margin: 0; 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .control-panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      z-index: 1000;
+      max-width: 300px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+    }
+    
+    .breadcrumb {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: white;
+      padding: 10px 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      z-index: 1000;
+      font-size: 14px;
+    }
+    
+    .breadcrumb a {
+      color: #007bff;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    
+    .breadcrumb a:hover {
+      text-decoration: underline;
+    }
+    
+    .breadcrumb-separator {
+      margin: 0 5px;
+      color: #666;
+    }
+    
+    .control-panel h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #333;
+    }
+    
+    .filter-group {
+      margin-bottom: 15px;
+    }
+    
+    .filter-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 13px;
+      color: #555;
+      font-weight: 500;
+    }
+    
+    .filter-group select,
+    .filter-group input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 13px;
+      box-sizing: border-box;
+    }
+    
+    .filter-group button {
+      width: 100%;
+      padding: 10px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      margin-top: 5px;
+    }
+    
+    .filter-group button:hover {
+      background: #0056b3;
+    }
+    
+    .filter-group button.secondary {
+      background: #6c757d;
+    }
+    
+    .filter-group button.secondary:hover {
+      background: #545b62;
+    }
+    
+    .stats {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 5px 0;
+    }
+    
+    .stats-label {
+      color: #666;
+    }
+    
+    .stats-value {
+      font-weight: 600;
+      color: #333;
+    }
+    
+    .loading {
+      text-align: center;
+      color: #666;
+      padding: 20px;
+    }
+    
+    /* Custom popup styles */
+    .leaflet-popup-content {
+      margin: 10px;
+      min-width: 200px;
+    }
+    
+    .popup-title {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 8px;
+      color: #333;
+    }
+    
+    .popup-field {
+      font-size: 12px;
+      margin: 4px 0;
+      color: #555;
+    }
+    
+    .popup-field strong {
+      color: #333;
+    }
+    
+    /* Cluster styles */
+    .marker-cluster-small {
+      background-color: rgba(181, 226, 140, 0.6);
+    }
+    
+    .marker-cluster-small div {
+      background-color: rgba(110, 204, 57, 0.6);
+    }
+    
+    .marker-cluster-medium {
+      background-color: rgba(241, 211, 87, 0.6);
+    }
+    
+    .marker-cluster-medium div {
+      background-color: rgba(240, 194, 12, 0.6);
+    }
+    
+    .marker-cluster-large {
+      background-color: rgba(253, 156, 115, 0.6);
+    }
+    
+    .marker-cluster-large div {
+      background-color: rgba(241, 128, 23, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  
+  <div class="breadcrumb" id="breadcrumb">
+    <a onclick="resetToCountry()">🇳🇬 Nigeria</a>
+  </div>
+  
+  <div class="control-panel">
+    <h3>🗺️ Navigation</h3>
+    
+    <div class="filter-group">
+      <label>State:</label>
+      <select id="stateSelect">
+        <option value="">-- Select State --</option>
+      </select>
+    </div>
+    
+    <div class="filter-group" id="lgaGroup" style="display:none">
+      <label>Local Government Area:</label>
+      <select id="lgaSelect">
+        <option value="">-- Select LGA --</option>
+      </select>
+    </div>
+    
+    <div class="filter-group" id="wardGroup" style="display:none">
+      <label>Ward:</label>
+      <select id="wardSelect">
+        <option value="">-- Select Ward --</option>
+      </select>
+    </div>
+    
+    <div class="filter-group">
+      <button onclick="loadCurrentLevel()">📍 Load Polling Units</button>
+      <button class="secondary" onclick="resetToCountry()">🔄 Reset View</button>
+    </div>
+    
+    <div class="filter-group" id="unitGroup" style="display:none">
+      <label>🎯 Select Polling Unit:</label>
+      <select id="unitSelect" onchange="zoomToSelectedUnit()">
+        <option value="">-- Choose Unit for Data Entry --</option>
+      </select>
+    </div>
+    
+    <div class="stats" id="stats">
+      <div class="stats-row">
+        <span class="stats-label">Polling Units:</span>
+        <span class="stats-value" id="statsUnits">-</span>
+      </div>
+      <div class="stats-row">
+        <span class="stats-label">With Coordinates:</span>
+        <span class="stats-value" id="statsCoords">-</span>
+      </div>
+      <div class="stats-row">
+        <span class="stats-label">Coverage:</span>
+        <span class="stats-value" id="statsCoverage">-</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  
+  <script>
+    // Initialize map centered on Nigeria
+    const map = L.map('map').setView([9.0820, 8.6753], 6);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Global state
+    let currentLayer = null;
+    let currentMarkerCluster = null;
+    let stateBoundaryLayer = null; // Track state boundary
+    let lgaBoundaryLayer = null; // Track LGA boundary
+    let wardBoundaryLayer = null; // Track ward boundary
+    let loadedFeatures = []; // Store loaded features for unit selector
+    let states = [];
+    let lgas = [];
+    let wards = [];
+    let currentState = null;
+    let currentLga = null;
+    let currentWard = null;
+    
+    // ============================================
+    // INITIALIZATION
+    // ============================================
+    
+    async function init() {
+      await loadStates();
+    }
+    
+    async function loadStates() {
+      try {
+        const res = await fetch('/reference/states');
+        states = await res.json();
+        
+        const select = document.getElementById('stateSelect');
+        select.innerHTML = '<option value="">-- Select State --</option>';
+        
+        states.sort((a, b) => a.name.localeCompare(b.name));
+        states.forEach(state => {
+          const option = document.createElement('option');
+          option.value = state.id;
+          option.textContent = state.name;
+          option.dataset.code = state.code;
+          select.appendChild(option);
+        });
+      } catch (error) {
+        console.error('Failed to load states:', error);
+      }
+    }
+    
+    async function loadLgas(stateId) {
+      try {
+        const res = await fetch(`/reference/lgas?state_id=${stateId}`);
+        lgas = await res.json();
+        
+        const select = document.getElementById('lgaSelect');
+        select.innerHTML = '<option value="">-- Select LGA --</option>';
+        
+        lgas.sort((a, b) => a.name.localeCompare(b.name));
+        lgas.forEach(lga => {
+          const option = document.createElement('option');
+          option.value = lga.id;
+          option.textContent = lga.name;
+          option.dataset.code = lga.code;
+          select.appendChild(option);
+        });
+        
+        document.getElementById('lgaGroup').style.display = 'block';
+      } catch (error) {
+        console.error('Failed to load LGAs:', error);
+      }
+    }
+    
+    async function loadWards(lgaId) {
+      try {
+        const res = await fetch(`/reference/wards?lga_id=${lgaId}`);
+        wards = await res.json();
+        
+        const select = document.getElementById('wardSelect');
+        select.innerHTML = '<option value="">-- Select Ward --</option>';
+        
+        wards.sort((a, b) => a.name.localeCompare(b.name));
+        wards.forEach(ward => {
+          const option = document.createElement('option');
+          option.value = ward.id;
+          option.textContent = ward.name;
+          option.dataset.code = ward.code;
+          select.appendChild(option);
+        });
+        
+        document.getElementById('wardGroup').style.display = 'block';
+      } catch (error) {
+        console.error('Failed to load wards:', error);
+      }
+    }
+    
+    // ============================================
+    // EVENT HANDLERS
+    // ============================================
+    
+    document.getElementById('stateSelect').addEventListener('change', async (e) => {
+      const stateId = e.target.value;
+      
+      // Reset child selects
+      document.getElementById('lgaSelect').innerHTML = '<option value="">-- Select LGA --</option>';
+      document.getElementById('wardSelect').innerHTML = '<option value="">-- Select Ward --</option>';
+      document.getElementById('lgaGroup').style.display = 'none';
+      document.getElementById('wardGroup').style.display = 'none';
+      
+      // Clear markers and units when changing state
+      clearMap();
+      document.getElementById('unitGroup').style.display = 'none';
+      
+      if (stateId) {
+        currentState = states.find(s => s.id === stateId);
+        currentLga = null;
+        currentWard = null;
+        await loadLgas(stateId);
+        
+        // Load state boundary
+        if (currentState) {
+          await loadStateBoundary(currentState.name);
+        }
+        
+        updateBreadcrumb();
+      } else {
+        currentState = null;
+        currentLga = null;
+        currentWard = null;
+        updateBreadcrumb();
+      }
+    });
+    
+    document.getElementById('lgaSelect').addEventListener('change', async (e) => {
+      const lgaId = e.target.value;
+      
+      // Reset ward select
+      document.getElementById('wardSelect').innerHTML = '<option value="">-- Select Ward --</option>';
+      document.getElementById('wardGroup').style.display = 'none';
+      
+      // Clear markers and units when changing LGA
+      clearMap();
+      document.getElementById('unitGroup').style.display = 'none';
+      
+      if (lgaId) {
+        currentLga = lgas.find(l => l.id === lgaId);
+        currentWard = null;
+        await loadWards(lgaId);
+        
+        // Load LGA boundary
+        if (currentLga && currentState) {
+          await loadLgaBoundary(currentState.name, currentLga.name);
+        }
+        
+        updateBreadcrumb();
+      } else {
+        currentLga = null;
+        currentWard = null;
+        
+        // Reload state boundary if state is selected
+        if (currentState) {
+          await loadStateBoundary(currentState.name);
+        }
+        
+        updateBreadcrumb();
+      }
+    });
+    
+    document.getElementById('wardSelect').addEventListener('change', async (e) => {
+      const wardId = e.target.value;
+      
+      if (wardId) {
+        currentWard = wards.find(w => w.id === wardId);
+        
+        // Load ward boundary first
+        await loadWardBoundary(wardId);
+        
+        // Then automatically load polling units when ward is selected
+        await loadCurrentLevel();
+      } else {
+        currentWard = null;
+        // Clear markers when ward is deselected
+        clearMap();
+        
+        // Reload LGA boundary if LGA is selected
+        if (currentLga && currentState) {
+          await loadLgaBoundary(currentState.name, currentLga.name);
+        }
+      }
+      updateBreadcrumb();
+    });
+    
+    // ============================================
+    // BREADCRUMB
+    // ============================================
+    
+    function updateBreadcrumb() {
+      const breadcrumb = document.getElementById('breadcrumb');
+      let html = '<a onclick="resetToCountry()">🇳🇬 Nigeria</a>';
+      
+      if (currentState) {
+        html += '<span class="breadcrumb-separator">›</span>';
+        html += `<a onclick="selectState('${currentState.id}')">${currentState.name}</a>`;
+      }
+      
+      if (currentLga) {
+        html += '<span class="breadcrumb-separator">›</span>';
+        html += `<a onclick="selectLga('${currentLga.id}')">${currentLga.name}</a>`;
+      }
+      
+      if (currentWard) {
+        html += '<span class="breadcrumb-separator">›</span>';
+        html += `<span>${currentWard.name}</span>`;
+      }
+      
+      breadcrumb.innerHTML = html;
+    }
+    
+    function selectState(stateId) {
+      document.getElementById('stateSelect').value = stateId;
+      document.getElementById('stateSelect').dispatchEvent(new Event('change'));
+    }
+    
+    function selectLga(lgaId) {
+      document.getElementById('lgaSelect').value = lgaId;
+      document.getElementById('lgaSelect').dispatchEvent(new Event('change'));
+    }
+    
+    function resetToCountry() {
+      currentState = null;
+      currentLga = null;
+      currentWard = null;
+      
+      document.getElementById('stateSelect').value = '';
+      document.getElementById('lgaSelect').innerHTML = '<option value="">-- Select LGA --</option>';
+      document.getElementById('wardSelect').innerHTML = '<option value="">-- Select Ward --</option>';
+      document.getElementById('lgaGroup').style.display = 'none';
+      document.getElementById('wardGroup').style.display = 'none';
+      
+      clearMap();
+      
+      // Clear boundary layer
+      if (currentBoundaryLayer) {
+        map.removeLayer(currentBoundaryLayer);
+        currentBoundaryLayer = null;
+      }
+      
+      map.setView([9.0820, 8.6753], 6);
+      updateBreadcrumb();
+      clearStats();
+    }
+    
+    // ============================================
+    // MAP LOADING
+    // ============================================
+    
+    async function loadCurrentLevel() {
+      clearMap();
+      
+      const params = new URLSearchParams();
+      
+      if (currentWard) {
+        params.append('ward_id', currentWard.id);
+      } else if (currentLga) {
+        params.append('lga_id', currentLga.id);
+      } else if (currentState) {
+        params.append('state_id', currentState.id);
+      } else {
+        // Load all states - limit to avoid timeout
+        params.append('limit', '5000');
+      }
+      
+      try {
+        const res = await fetch(`/maps/geojson/pus?${params}`);
+        const geojson = await res.json();
+        
+        if (!geojson.features || geojson.features.length === 0) {
+          alert('No polling units with coordinates found for this selection');
+          return;
+        }
+        
+        // Store features globally for unit selector
+        loadedFeatures = geojson.features;
+        
+        // Use marker clustering for better performance
+        currentMarkerCluster = L.markerClusterGroup({
+          maxClusterRadius: currentWard ? 50 : 80,
+          spiderfyOnMaxZoom: true,
+          showCoverageOnHover: false,
+          zoomToBoundsOnClick: true,
+          spiderfyDistanceMultiplier: 2 // Increase spider leg length for better visibility
+        });
+        
+        let totalUnits = 0;
+        let unitsWithCoords = 0;
+        
+        // Track coordinates to detect duplicates
+        const coordsMap = new Map();
+        
+        geojson.features.forEach(feature => {
+          const coords = feature.geometry.coordinates;
+          const props = feature.properties;
+          
+          totalUnits++;
+          if (coords[0] && coords[1]) {
+            unitsWithCoords++;
+            
+            // Create coordinate key for duplicate detection
+            const coordKey = `${coords[1].toFixed(6)},${coords[0].toFixed(6)}`;
+            
+            // Track how many units share this coordinate
+            if (!coordsMap.has(coordKey)) {
+              coordsMap.set(coordKey, []);
+            }
+            coordsMap.get(coordKey).push(feature);
+          }
+        });
+        
+        // Add markers with slight offset for duplicates
+        coordsMap.forEach((features, coordKey) => {
+          features.forEach((feature, index) => {
+            const coords = feature.geometry.coordinates;
+            const props = feature.properties;
+            
+            // Calculate slight offset for units at same location (in degrees, ~10 meters)
+            let lat = coords[1];
+            let lon = coords[0];
+            
+            if (features.length > 1) {
+              // Arrange in a circle around the original point
+              const angle = (2 * Math.PI * index) / features.length;
+              const offsetDistance = 0.0001; // ~11 meters
+              lat += offsetDistance * Math.sin(angle);
+              lon += offsetDistance * Math.cos(angle);
+            }
+            
+            const marker = L.circleMarker([lat, lon], {
+              radius: 5,
+              fillColor: features.length > 1 ? '#ff0000' : '#ff7800', // Red if multiple units at same location
+              color: '#fff',
+              weight: 1,
+              opacity: 1,
+              fillOpacity: 0.8
+            });
+            
+            // Store feature data on marker for easy lookup
+            marker.featureCode = props.code;
+            marker.featureData = feature;
+            
+            const colocatedInfo = features.length > 1 
+              ? `<div class="popup-field" style="color: #d63031; font-weight: bold;">⚠️ ${features.length} units at this location</div>`
+              : '';
+            
+            const popup = `
+              <div class="popup-title">${props.name}</div>
+              ${colocatedInfo}
+              <div class="popup-field"><strong>Code:</strong> ${props.code}</div>
+              <div class="popup-field"><strong>Delimitation:</strong> ${props.delimitation || '-'}</div>
+              <div class="popup-field"><strong>Ward:</strong> ${props.ward_code}</div>
+              <div class="popup-field"><strong>LGA:</strong> ${props.lga_code}</div>
+              <div class="popup-field"><strong>State:</strong> ${props.state_code}</div>
+              ${props.formatted_address ? `<div class="popup-field"><strong>Address:</strong> ${props.formatted_address}</div>` : ''}
+            `;
+            
+            marker.bindPopup(popup);
+            currentMarkerCluster.addLayer(marker);
+          });
+        });
+        
+        map.addLayer(currentMarkerCluster);
+        
+        // Populate the unit selector dropdown
+        const unitSelect = document.getElementById('unitSelect');
+        unitSelect.innerHTML = '<option value="">-- Choose Unit for Data Entry --</option>';
+        
+        // Sort features by code for easier selection
+        const sortedFeatures = [...geojson.features].sort((a, b) => 
+          a.properties.code.localeCompare(b.properties.code)
+        );
+        
+        sortedFeatures.forEach(feature => {
+          const props = feature.properties;
+          if (feature.geometry.coordinates[0] && feature.geometry.coordinates[1]) {
+            const option = document.createElement('option');
+            option.value = props.code;
+            option.setAttribute('data-lat', feature.geometry.coordinates[1]);
+            option.setAttribute('data-lon', feature.geometry.coordinates[0]);
+            option.textContent = `${props.code} - ${props.name}`;
+            unitSelect.appendChild(option);
+          }
+        });
+        
+        // Show the unit selector
+        document.getElementById('unitGroup').style.display = 'block';
+        
+        // Fit bounds to markers and zoom in appropriately
+        if (currentMarkerCluster.getBounds().isValid()) {
+          const bounds = currentMarkerCluster.getBounds();
+          
+          // Determine appropriate zoom level based on selection
+          let targetZoom;
+          if (currentWard) {
+            targetZoom = 15; // Ward level - zoom to street view
+          } else if (currentLga) {
+            targetZoom = 12; // LGA level - zoom to district view
+          } else if (currentState) {
+            targetZoom = 10; // State level - zoom to regional view
+          } else {
+            targetZoom = 6; // Country level
+          }
+          
+          console.log('Zoom context:', { 
+            hasWard: !!currentWard, 
+            hasLga: !!currentLga, 
+            hasState: !!currentState,
+            targetZoom
+          });
+          
+          // Fit bounds to show all markers, then set specific zoom
+          map.fitBounds(bounds, {
+            padding: [50, 50]
+          });
+          
+          // Force the target zoom level
+          setTimeout(() => {
+            map.setZoom(targetZoom);
+          }, 100);
+        }
+        
+        // Update stats
+        updateStats(totalUnits, unitsWithCoords);
+        
+      } catch (error) {
+        console.error('Failed to load polling units:', error);
+        alert('Failed to load polling units. Please try again.');
+      }
+    }
+    
+    function clearMap() {
+      if (currentLayer) {
+        map.removeLayer(currentLayer);
+        currentLayer = null;
+      }
+      if (currentMarkerCluster) {
+        map.removeLayer(currentMarkerCluster);
+        currentMarkerCluster = null;
+      }
+      // Note: We don't clear boundaries here - they persist across marker loads
+      
+      // Hide and clear unit selector
+      document.getElementById('unitGroup').style.display = 'none';
+      document.getElementById('unitSelect').innerHTML = '<option value="">-- Choose Unit for Data Entry --</option>';
+    }
+    
+    function updateStats(total, withCoords) {
+      document.getElementById('statsUnits').textContent = total.toLocaleString();
+      document.getElementById('statsCoords').textContent = withCoords.toLocaleString();
+      
+      const coverage = total > 0 ? ((withCoords / total) * 100).toFixed(1) : 0;
+      document.getElementById('statsCoverage').textContent = `${coverage}%`;
+    }
+    
+    function clearStats() {
+      document.getElementById('statsUnits').textContent = '-';
+      document.getElementById('statsCoords').textContent = '-';
+      document.getElementById('statsCoverage').textContent = '-';
+    }
+    
+    // ============================================
+    // ZOOM TO SELECTED UNIT
+    // ============================================
+    
+    function zoomToSelectedUnit() {
+      const unitSelect = document.getElementById('unitSelect');
+      const selectedCode = unitSelect.value;
+      
+      if (!selectedCode) {
+        return;
+      }
+      
+      // Find the feature with this code
+      const feature = loadedFeatures.find(f => f.properties.code === selectedCode);
+      
+      if (!feature || !feature.geometry.coordinates[0] || !feature.geometry.coordinates[1]) {
+        alert('Selected unit has no coordinates');
+        return;
+      }
+      
+      const lat = feature.geometry.coordinates[1];
+      const lon = feature.geometry.coordinates[0];
+      
+      // Zoom to the specific unit at maximum detail for data entry
+      map.setView([lat, lon], 18);
+      
+      // Find and highlight the marker
+      setTimeout(() => {
+        let markerFound = false;
+        currentMarkerCluster.eachLayer(layer => {
+          // Use the stored feature code for quick lookup
+          if (layer.featureCode === selectedCode) {
+            layer.openPopup();
+            markerFound = true;
+            
+            // Flash the marker for visibility
+            const originalColor = layer.options.fillColor;
+            const originalRadius = layer.options.radius;
+            
+            layer.setStyle({ 
+              fillColor: '#00ff00', 
+              fillOpacity: 1, 
+              radius: 12,
+              weight: 3
+            });
+            
+            setTimeout(() => {
+              layer.setStyle({ 
+                fillColor: originalColor, 
+                fillOpacity: 0.8, 
+                radius: originalRadius,
+                weight: 1
+              });
+            }, 2000);
+          }
+        });
+        
+        if (!markerFound) {
+          console.warn('Marker not found in cluster, but zoomed to location');
+        }
+      }, 300);
+    }
+    
+    // ============================================
+    // BOUNDARY LOADING
+    // ============================================
+    
+    async function loadStateBoundary(stateName) {
+      try {
+        // Clear only state boundary (keep LGA and ward if present)
+        if (stateBoundaryLayer) {
+          map.removeLayer(stateBoundaryLayer);
+          stateBoundaryLayer = null;
+        }
+        
+        const res = await fetch(`/maps/boundaries/states?state_name=${encodeURIComponent(stateName)}`);
+        const geojson = await res.json();
+        
+        if (geojson.features && geojson.features.length > 0) {
+          stateBoundaryLayer = L.geoJSON(geojson, {
+            style: {
+              color: '#2c3e50',
+              weight: 2,
+              opacity: 0.6,
+              fillColor: '#3498db',
+              fillOpacity: 0.05
+            },
+            onEachFeature: (feature, layer) => {
+              layer.bindPopup(`<strong>${feature.properties.NAME_1}</strong><br>State Boundary`);
+            }
+          }).addTo(map);
+          
+          // Send to back so other boundaries appear on top
+          stateBoundaryLayer.bringToBack();
+          
+          // Zoom to boundary extent
+          map.fitBounds(stateBoundaryLayer.getBounds(), {
+            padding: [50, 50]
+          });
+          
+          console.log('Loaded state boundary:', stateName);
+        }
+      } catch (error) {
+        console.error('Failed to load state boundary:', error);
+      }
+    }
+    
+    async function loadLgaBoundary(stateName, lgaName) {
+      try {
+        // Clear only LGA boundary (keep state and ward)
+        if (lgaBoundaryLayer) {
+          map.removeLayer(lgaBoundaryLayer);
+          lgaBoundaryLayer = null;
+        }
+        
+        const res = await fetch(`/maps/boundaries/lgas?state_name=${encodeURIComponent(stateName)}&lga_name=${encodeURIComponent(lgaName)}`);
+        const geojson = await res.json();
+        
+        if (geojson.features && geojson.features.length > 0) {
+          lgaBoundaryLayer = L.geoJSON(geojson, {
+            style: {
+              color: '#16a085',
+              weight: 2,
+              opacity: 0.8,
+              fillColor: '#1abc9c',
+              fillOpacity: 0.1
+            },
+            onEachFeature: (feature, layer) => {
+              layer.bindPopup(`<strong>${feature.properties.NAME_2}</strong><br>${feature.properties.NAME_1} State<br>LGA Boundary`);
+            }
+          }).addTo(map);
+          
+          // Zoom to boundary extent
+          map.fitBounds(lgaBoundaryLayer.getBounds(), {
+            padding: [50, 50]
+          });
+          
+          console.log('Loaded LGA boundary:', lgaName, 'in', stateName);
+        }
+      } catch (error) {
+        console.error('Failed to load LGA boundary:', error);
+      }
+    }
+    
+    async function loadWardBoundary(wardId) {
+      try {
+        // Clear only ward boundary (keep state and LGA)
+        if (wardBoundaryLayer) {
+          map.removeLayer(wardBoundaryLayer);
+          wardBoundaryLayer = null;
+        }
+        
+        const res = await fetch(`/maps/boundaries/wards?ward_id=${encodeURIComponent(wardId)}`);
+        const geojson = await res.json();
+        
+        if (geojson.features && geojson.features.length > 0) {
+          wardBoundaryLayer = L.geoJSON(geojson, {
+            style: {
+              color: '#8e44ad',
+              weight: 3,
+              opacity: 0.9,
+              fillColor: '#9b59b6',
+              fillOpacity: 0.15,
+              dashArray: '5, 5' // Dashed line to indicate approximate boundary
+            },
+            onEachFeature: (feature, layer) => {
+              const props = feature.properties;
+              layer.bindPopup(`
+                <strong>${props.ward_name}</strong><br>
+                ${props.lga_name}, ${props.state_name}<br>
+                <em style="color: #666; font-size: 11px;">Approximate boundary (${props.polling_unit_count} units)</em>
+              `);
+            }
+          }).addTo(map);
+          
+          // Zoom to boundary extent with padding
+          map.fitBounds(wardBoundaryLayer.getBounds(), {
+            padding: [50, 50]
+          });
+          
+          console.log('Loaded ward boundary:', geojson.features[0].properties.ward_name);
+        } else {
+          console.warn('No ward boundary generated - insufficient polling units with coordinates');
+        }
+      } catch (error) {
+        console.error('Failed to load ward boundary:', error);
+      }
+    }
+    
+    // ============================================
+    // START APPLICATION
+    // ============================================
+    
+    init();
+  </script>
+</body>
+</html>

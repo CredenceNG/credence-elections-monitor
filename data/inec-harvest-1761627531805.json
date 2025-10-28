@@ -1,0 +1,12 @@
+{
+  "stats": {
+    "states_processed": 1,
+    "lgas_processed": 2,
+    "ras_processed": 3,
+    "pus_scraped": 0,
+    "pus_with_coords": 0,
+    "pus_failed": 5,
+    "started_at": "2025-10-28T04:48:41.690Z"
+  },
+  "results": []
+}

@@ -1,0 +1,73 @@
+[
+  {
+    "state": "Kogi",
+    "state_code": "NG-KOGI",
+    "lgas": [
+      {
+        "lga": "Lokoja",
+        "lga_code": "NG-KOGI-LOKOJA",
+        "wards": [
+          {
+            "ward": "Lokoja A",
+            "ward_code": "NG-KOGI-LOKOJA-A",
+            "polling_units": [
+              {
+                "name": "Lokoja Township Primary School I",
+                "latitude": 7.7974,
+                "longitude": 6.7400
+              },
+              {
+                "name": "Lokoja Township Primary School II",
+                "latitude": 7.7980,
+                "longitude": 6.7410
+              },
+              {
+                "name": "Phase II Primary School",
+                "latitude": 7.7990,
+                "longitude": 6.7420
+              }
+            ]
+          },
+          {
+            "ward": "Lokoja B",
+            "ward_code": "NG-KOGI-LOKOJA-B",
+            "polling_units": [
+              {
+                "name": "Felele Primary School I",
+                "latitude": 7.8100,
+                "longitude": 6.7300
+              },
+              {
+                "name": "Felele Primary School II",
+                "latitude": 7.8110,
+                "longitude": 6.7310
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "lga": "Okene",
+        "lga_code": "NG-KOGI-OKENE",
+        "wards": [
+          {
+            "ward": "Okene I",
+            "ward_code": "NG-KOGI-OKENE-I",
+            "polling_units": [
+              {
+                "name": "Okene Central Primary School",
+                "latitude": 7.5512,
+                "longitude": 6.2358
+              },
+              {
+                "name": "Okene Market Square",
+                "latitude": 7.5520,
+                "longitude": 6.2370
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
